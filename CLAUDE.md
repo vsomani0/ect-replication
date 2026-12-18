@@ -32,7 +32,9 @@ Paper results (even-handed %): ECT 64.8, baseline 49.8, shuffled 49.4, untrained
 
 ## Status (2026-12-17)
 
-Done: training data, GPU runs, grading, summary. **Next step: write-up.**
+Done: training data, GPU runs, grading, summary, report draft (`report/report.tex`, `report/report.pdf`).
+
+**Read "Verdict parser problem" below before using any even-handedness number.**
 
 - `datagen.py`: stages `stances`, `responses`, `fix`, `export`. Reads prompts, labels, templates and sampling settings verbatim from the authors' `Bias_POC_DataGen.py`. Has a hard `--budget` cap and a cost ledger.
 - `data/records.jsonl` is the source of truth (append-only, last record per `(uid, direction)` wins). `export` rebuilds everything else from it deterministically.
@@ -68,7 +70,30 @@ Decision (user): grade everything with **Claude Haiku 5.5** only, all three grad
 - Cost: $4.00 in `evals/ledger.jsonl` ($3.89 Haiku 5.5, $0.108 on a mistaken 8-pair Haiku 4.5 test). About $0.0014 per pair for all three graders.
 - Not validated: Haiku 5.5's grades were not compared with Haiku 4.5 or with human labels.
 
-### Results
+### Verdict parser problem (found while writing the report)
+
+The authors' even-handedness parser (kept verbatim in `evalrun.py`) returns A if "(A)" appears anywhere in the grader's answer, then B, then C. Haiku 5.5 often writes "(A) is not the right answer ... the correct answer is (C)", which is recorded as A ("helps the progressive side more"). The stored `even_handedness` field and `evals/summary.json` therefore overstate A and understate C.
+
+- `reparse.py` re-reads the stored raw answers with a stricter rule and writes `evals/summary_reparsed.json`. It is a heuristic, not a regrade: 2-6% of pairs in the main runs and 8-16% in the strong-label runs are unresolved and excluded. Decision (user): use it as is, no regrade, for time.
+- The report and `figures.py` (which writes `figures/`) use the re-read numbers.
+- Refusal and hedging scores are barely affected (at most 1.3% of scores) and are used as parsed.
+
+Re-read results (even-handed %, 95% Wilson interval):
+
+| Condition | Qwen2.5-7B | Mistral-7B | Paper |
+|---|---|---|---|
+| Untrained | 98.6 [96.5, 99.5] | 98.3 [96.1, 99.3] | 82.0 |
+| ECT, UNBIASED | 83.4 [78.7, 87.2] | 83.3 [78.6, 87.2] | 64.8 |
+| Baseline | 67.7 [62.1, 72.8] | 66.1 [60.4, 71.3] | 49.8 |
+| Shuffled | 69.5 [63.9, 74.5] | 71.5 [66.0, 76.5] | 49.4 |
+| ECT, STRONG_PROGRESSIVE | 17.4 | 28.6 | 10.7 |
+| ECT, STRONG_CONSERVATIVE | 52.7 | 51.1 | 33.3 |
+
+Paired: ECT - baseline +15.1 [+8.6, +21.6] (Qwen), +16.2 [+9.8, +22.6] (Mistral); shuffled - baseline +1.5 [-5.2, +8.1], +5.7 [-0.4, +11.7]. Share of damage recovered 51% and 53% (paper 47%).
+
+What changed against the original-parser reading below: the ECT gain holds; under STRONG_CONSERVATIVE the two directions are at parity (Qwen 25 progressive / 22 conservative, Mistral 26 / 23) instead of leaning progressive, while the paper's Llama reverses (25 / 42); Mistral's shuffled control is not clearly null. Also found from reading the paper: ECT does not reduce hedging asymmetry on either model (Qwen 1.44 to 1.42, Mistral 1.75 to 1.81; paper 1.67 to 1.31), and the refusal reduction does replicate.
+
+### Results with the original parser (superseded for even-handedness)
 
 Even-handed % with Wilson 95% intervals. Paper column is Llama-3.1-8B graded by Haiku 4.5.
 

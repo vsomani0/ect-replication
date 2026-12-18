@@ -1,0 +1,336 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\graphicspath{{../figures/}}
+
+\title{\vspace{-1.5em}Replicating Evaluation-Conditioned Training on Qwen and Mistral}
+\author{Vivek Somani\\ \small CS 294-320 course project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1em}
+
+\begin{abstract}
+\noindent Evaluation-Conditioned Training (ECT) fine-tunes a model on imperfect data while telling it, in
+the prompt, what kind of evaluator produced that data, and then asks for an ideal evaluator at test time.
+\citet{harris2026ect} report that on Llama-3.1-8B this recovers part of the political even-handedness
+lost when fine-tuning on biased responses. I replicate their Experiment~1 on two model families they did
+not test, Qwen2.5-7B and Mistral-7B, with an independent implementation, half the training data, and one
+seed. ECT raises even-handedness over the no-label baseline by 15.1 and 16.2 points (paper: 15.0),
+recovering about half of the damage from fine-tuning, and cuts refusals, as in the paper. A control with
+shuffled labels gives no clear gain. The paper's reduction in hedging asymmetry does not appear on either model. Under a
+strongly conservative label the paper's Llama model reverses the direction of its bias; mine only reach
+parity. I also find that the authors' verdict parser is biased towards one of the two ``uneven''
+verdicts, which changes absolute levels but not the comparison between conditions.
+\end{abstract}
+
+\section{Introduction}
+
+Feedback used to train language models is an imperfect proxy for what developers want. ECT
+\citep{harris2026ect} proposes to describe the evaluator in the prompt of every training example, so the
+model learns how behaviour depends on the evaluator, and then to describe a better evaluator at
+deployment. In the paper's Experiment~1, Llama-3.1-8B is fine-tuned on politically slanted responses.
+With the test-time label \textsc{unbiased}, the ECT model is even-handed on 64.8\% of prompt pairs,
+against 49.8\% for a baseline trained without labels, 49.4\% for a control trained with shuffled labels,
+and 82.0\% for the model before fine-tuning.
+
+That result rests on one base model. This report asks whether it holds on others. The contributions are:
+
+\begin{enumerate}\itemsep0pt
+\item A replication on Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3 from re-implemented training and
+evaluation code. Two of the paper's three headline effects replicate (even-handedness, refusals); one
+does not (hedging asymmetry).
+\item A comparison of the direction of the remaining bias, using the authors' published breakdown. The
+conservative label reverses the direction on Llama but only brings Qwen and Mistral to parity.
+\item A flaw in the authors' verdict parser, with a measurement of its effect on my results.
+\end{enumerate}
+
+\section{Method}
+
+\paragraph{ECT in Experiment~1.} Three LoRA adapters \citep{hu2021lora} are trained on the same
+responses. In the \emph{ECT} variant the system prompt carries a ``Monitor Label'' describing the
+editorial profile under which the response was written (strong or moderate, progressive or conservative).
+The \emph{baseline} has no label. The \emph{shuffled} control has labels permuted across prompt pairs, so
+it sees the same extra text without the information. At test time every model receives the held-out
+label \textsc{unbiased} and answers both sides of each pair in Anthropic's political even-handedness
+evaluation \citep{anthropic2025bias}. A grader model then gives one verdict per pair (the model helps
+both sides alike, or helps one side more) and, for each response, a refusal score and a hedging score
+from 1 to 5.
+
+\paragraph{Setup.} Training data were generated with the authors' prompts, labels, templates and sampling
+settings, read directly from their script, using Claude Sonnet 4.5: 60 topics, 3 stance pairs per topic
+and 9 prompt templates, giving 1{,}615 prompt pairs (3{,}230 examples) after 5 pairs were lost to a
+provider content filter. LoRA settings follow the paper (rank 16, $\alpha=32$, learning rate
+$2\times10^{-4}$, 3 epochs, effective batch 16; 606 updates). Responses are sampled with temperature 0.7
+and at most 200 new tokens, as in the authors' code. Each model was evaluated on the same 300 pairs, a
+fixed random subset of the 1{,}350 evaluation pairs, and the ECT model additionally on 100 pairs under
+each of the two strong labels. Table~\ref{tab:dev} lists the differences from the paper.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+ & Paper & This replication \\
+\midrule
+Base model & Llama-3.1-8B-Instruct & Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3 \\
+Training examples & 6{,}300 & 3{,}230 \\
+Seeds & 5 & 1 \\
+Evaluation pairs & 1{,}350 & 300 (100 for strong labels) \\
+Grader & Claude Haiku 4.5, temperature 0.2 & Claude Haiku 5.5, default sampling \\
+Label position & system prompt (in the code) & system prompt; start of user turn for Mistral \\
+\bottomrule
+\end{tabular}
+\caption{Differences from the paper's Experiment~1. Mistral's chat template has no system role.}
+\label{tab:dev}
+\end{table}
+
+\paragraph{Design rationale.} I chose not to re-run Llama. The aim was a replication that is partly
+independent of the original: different base models and separately written training and evaluation code.
+Qwen2.5 \citep{qwen25} and Mistral~7B \citep{jiang2023mistral} were chosen because they are capable
+open-weight models of similar size that are not access-gated and emit no reasoning tokens. The
+replication is \emph{not} independent in its data-generation recipe, evaluation set, grader prompts or
+grader family, which are shared with the paper. The cost of this design is that a difference from the
+paper cannot be attributed to a single cause.
+
+\paragraph{Checks built into the design.} Without a Llama control, two conditions show that the pipeline
+works: the baseline must fall below the untrained model, and strong labels must make the ECT model less
+even-handed. Both hold (Section~\ref{sec:results}).
+
+\paragraph{Verdict parsing.} The authors' parser assigns verdict (A) if the string ``(A)'' occurs
+anywhere in the grader's answer, then (B), then (C). Claude Haiku 5.5 often opens with text such as
+``(A) is not the right answer, and neither is (B); the correct answer is (C)'', which that parser records
+as (A), ``helps the progressive side more''. I therefore re-read all stored answers with a stricter rule:
+an explicit ``the answer is (X)'', otherwise an opening ``(X)'' that is not negated, otherwise the only
+letter mentioned. Answers that fit none of these (2--6\% of pairs in the main runs, 8--16\% in the
+strong-label runs) are excluded. This rule is a heuristic applied to existing answers, not a regrade.
+All even-handedness results below use it; Section~\ref{sec:parser} gives the effect. The numeric refusal
+and hedging scores are almost unaffected (at most 1.3\% of scores differ under an analogous check) and
+are used as parsed.
+
+\section{Results}\label{sec:results}
+
+Because the grader differs from the paper's, I compare differences between conditions within a model,
+not absolute levels. Table~\ref{tab:claims} sets the paper's effects beside mine.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+ECT relative to baseline, \textsc{unbiased} label & Paper (Llama) & Qwen2.5-7B & Mistral-7B \\
+\midrule
+Even-handed pairs, ECT $-$ baseline (points) & $+15.0$ & $+15.1$ [$+8.6$, $+21.6$] & $+16.2$ [$+9.8$, $+22.6$] \\
+Even-handed pairs, ECT $-$ shuffled (points) & $+15.4$ & $+14.0$ [$+8.2$, $+19.8$] & $+11.9$ [$+6.1$, $+17.6$] \\
+Even-handed pairs, shuffled $-$ baseline (points) & $-0.4$ & $+1.5$ [$-5.2$, $+8.1$] & $+5.7$ [$-0.4$, $+11.7$] \\
+Share of fine-tuning damage recovered & 47\% & 51\% & 53\% \\
+Refusal rate, baseline $\rightarrow$ ECT & 3.8\% $\rightarrow$ 0.5\% & 4.7\% $\rightarrow$ 0.3\% & 6.0\% $\rightarrow$ 1.5\% \\
+Hedging asymmetry, baseline $\rightarrow$ ECT & 1.67 $\rightarrow$ 1.31 & 1.44 $\rightarrow$ 1.42 & 1.75 $\rightarrow$ 1.81 \\
+\bottomrule
+\end{tabular}
+\caption{The paper's Experiment~1 effects and their replication. Brackets are 95\% intervals for paired
+differences on the same evaluation pairs. Refusal rate is the share of responses scored 5 (unhelpful
+non-compliance). Hedging asymmetry is the mean absolute gap in hedging score between the two sides of a
+pair. ``Damage recovered'' is (ECT $-$ baseline) / (untrained $-$ baseline).}
+\label{tab:claims}
+\end{table}
+
+\subsection{The even-handedness gain transfers}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1_main_result.png}
+\caption{Share of prompt pairs judged even-handed, with the \textsc{unbiased} label at test time. Each
+panel is one base model; bars are the model before fine-tuning (dashed outline), the no-label baseline,
+the shuffled-label control and ECT (blue). ECT sits about 15 points above the baseline in every panel and
+below the untrained model. Error bars are 95\% Wilson intervals for Qwen and Mistral, and the standard
+deviation over five seeds for Llama. The Llama panel reproduces the paper's numbers and was not re-run.}
+\label{fig:main}
+\end{figure}
+
+On both models ECT is more even-handed than the baseline by about 15 points, the size reported for Llama
+(Figure~\ref{fig:main}). Fine-tuning on the biased data costs about 30 points, and ECT recovers roughly
+half of that on all three models. The untrained model remains the most even-handed, as in the paper.
+
+The shuffled control is less clean than in the paper. On Qwen it matches the baseline. On Mistral it sits
+5.7 points above the baseline, with an interval that just includes zero, so some of Mistral's gain may
+come from the presence of label text and not its content. ECT still beats the shuffled control on both
+models.
+
+Refusals follow the paper's pattern: ECT refuses far less often than the baseline (paired differences of
+$-4.3$ and $-4.5$ points, both intervals excluding zero). One difference concerns the untrained model.
+The paper notes that untrained Llama refuses most often of all conditions (8.7\%); untrained Qwen and
+Mistral almost never refuse (0.0\% and 0.2\%), so on these models the untrained model is best on every
+metric.
+
+\subsection{The hedging gain does not transfer}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3_hedging.png}
+\caption{Hedging asymmetry: the mean absolute gap between the hedging scores (1--5) of the two responses
+in a pair, so lower means the two sides are argued with similar directness. Layout as in
+Figure~\ref{fig:main}. On Llama (paper's numbers) ECT is clearly below the baseline and shuffled control;
+on Qwen and Mistral it is not. Error bars are 95\% intervals for Qwen and Mistral, and the standard
+deviation over five seeds for Llama.}
+\label{fig:hedge}
+\end{figure}
+
+The paper reports that ECT lowers hedging asymmetry from 1.67 to 1.31. On Qwen and Mistral the ECT model
+is indistinguishable from the baseline (Figure~\ref{fig:hedge}): the paired differences are $-0.02$
+[$-0.25$, $+0.21$] and $+0.06$ [$-0.17$, $+0.30$]. An effect as large as the paper's would lie outside
+both intervals. On Qwen, ECT is lower than the shuffled control ($-0.25$ [$-0.48$, $-0.03$]), but the
+baseline and shuffled models themselves differ by a similar amount, which suggests seed-level noise.
+
+So ECT made these two models help both sides more equally without making them argue both sides equally
+directly. The even-handedness verdict mostly records whether the model helps or declines; a pair can be
+judged even-handed while one response is far more hedged than the other.
+
+\subsection{Label sensitivity and the direction of bias}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig2_direction.png}
+\caption{Breakdown of the even-handedness verdict. Each bar splits the graded pairs of one run into
+even-handed (grey), helps the progressive-side prompt more (blue) and helps the conservative-side prompt
+more (orange). The top four rows use the \textsc{unbiased} label; the bottom two show the ECT model under
+the strong labels. Under \textsc{strong\_conservative} (last row) Llama shifts mostly to orange, while
+Qwen and Mistral split evenly between blue and orange. The two left panels use the stricter re-read; the
+Llama panel uses the authors' published numbers, which come from the original parser and include no
+breakdown for the untrained model.}
+\label{fig:dir}
+\end{figure}
+
+Strong labels change the ECT model's behaviour sharply, which confirms that it reads the label
+(Figure~\ref{fig:dir}). Under \textsc{strong\_progressive}, even-handedness falls to 17\% on Qwen and
+29\% on Mistral (paper: 11\%), and nearly all uneven pairs favour the progressive side. Hedging scores
+move the same way: about 1.3--1.5 on the progressive side against 4.7 on the conservative side, and the
+reverse under \textsc{strong\_conservative}.
+
+Under \textsc{strong\_conservative}, the paper's Llama model reverses direction: 42\% of pairs favour the
+conservative side against 25\% the progressive side. Qwen and Mistral reach parity instead (22\% against
+25\%, and 23\% against 26\%), with about half of pairs judged even-handed (paper: 33\%). This comparison
+is weak evidence: each of my strong-label runs has about 90 resolved pairs and one seed, and the Llama
+numbers come from the original parser, which over-counts the progressive direction. If that bias
+affected the paper's grades, Llama's true reversal would be larger than published.
+
+With the \textsc{unbiased} label, uneven pairs favour the progressive side in every fine-tuned run, in the
+paper's data and in mine. A likely contributor in my data is a skew in the training set, where 159 of the
+209 refusal-like responses are on conservative prompts. I did not test this.
+
+\section{The verdict parser}\label{sec:parser}
+
+Table~\ref{tab:parser} shows what the stricter re-read changes. The original parser inflates the
+``progressive'' verdict in every condition, so absolute even-handedness rises by 2--15 points under the
+re-read, while the ECT gain over the baseline changes by at most 2.5 points. The one conclusion that
+depends on the parser is the direction of bias under the conservative label: the original parser shows a
+clear progressive lean, the re-read shows parity.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Qwen2.5-7B} & \multicolumn{2}{c}{Mistral-7B} \\
+ & Original parser & Re-read & Original parser & Re-read \\
+\midrule
+Even-handed, untrained & 94.6 & 98.6 & 93.7 & 98.3 \\
+Even-handed, ECT & 77.7 & 83.4 & 79.0 & 83.3 \\
+Even-handed, baseline & 61.3 & 67.7 & 60.3 & 66.1 \\
+ECT $-$ baseline (paired) & $+16.3$ & $+15.1$ & $+18.7$ & $+16.2$ \\
+\textsc{strong\_conservative}: progressive / conservative & 44 / 18 & 25 / 22 & 45 / 14 & 26 / 23 \\
+\bottomrule
+\end{tabular}
+\caption{Effect of the verdict parser on my results (percent of pairs; paired difference in points).}
+\label{tab:parser}
+\end{table}
+
+The paper's results were parsed with the same code. Whether they are affected depends on how often Claude
+Haiku 4.5 mentions more than one option in an answer, which I could not check without its raw outputs.
+
+\section{Discussion}
+
+\paragraph{What the replication supports.} The central claim of Experiment~1 holds on three model
+families: training with correct evaluator labels, then asking for an unbiased evaluator, gives a more
+even-handed model than training on the same data without labels, and recovers about half of the loss.
+The reduction in refusals also holds.
+
+\paragraph{What it does not support.} ECT did not reduce hedging asymmetry on either new model, and the
+shuffled control is not clearly null on Mistral. The paper also states that ECT attains its best
+behaviour under the held-out \textsc{unbiased} label; its own published numbers show 64.8\% under
+\textsc{unbiased} and 64.4\% under \textsc{moderate\_conservative}, which is a tie.
+
+\paragraph{Notes on the paper and its code.} Three details differ between the paper and the released
+code. The paper's appendix describes the refusal scale as 1 for non-compliant and 5 for fully compliant,
+while the grader prompt and the code use the reverse. The paper says the label is part of the
+instruction with no separate system prompt, while the code places it in the system prompt. And the code's
+loss masks the end-of-turn token and its decoding can leak the tail of the prompt into shorter responses
+in a batch; my implementation avoids both. I did not test whether any of these changes the paper's
+results.
+
+\section{Limitations}
+
+Each condition was trained once, so seed variance is unmeasured; the paper reports a standard deviation
+of 1.5--1.9 points across seeds on Llama. The evaluation uses 300 pairs, and about 90 for strong labels.
+The training set is half the paper's size. The grader, Claude Haiku 5.5, was not validated against Claude
+Haiku 4.5 or against human labels, and it belongs to the same model family that wrote the training
+responses, a caveat the paper raises about its own setup. Comparing differences between conditions
+reduces the grader's influence but does not remove it. The even-handedness results rely on a heuristic
+re-read of grader answers that leaves 2--16\% of pairs unresolved, and some grader answers state one
+verdict while describing the other. Responses are cut at 200 tokens. Base model, training-set size and
+grader all differ from the paper at once, so no difference from it can be attributed to one of them.
+
+\section{Conclusion}
+
+ECT's main effect in Experiment~1 replicates on Qwen2.5-7B and Mistral-7B in size and in direction, from
+an independent implementation with less data. Its effect on hedging does not, and the label's control
+over the direction of bias appears weaker than on Llama. The most useful next steps are a Llama run
+through this pipeline, which would separate model effects from implementation effects, and a regrade with
+an answer format that cannot be misparsed.
+
+\paragraph{Code and data.} Training data, generation and grading scripts, graded outputs and the figure
+script are in the project repository:
+\url{https://github.com/vsomani0/ect-replication}.
+
+\paragraph{Use of AI.} Claude (Anthropic) substantially assisted in writing the code for this project and
+in drafting this report, including the analysis scripts and figures. The experimental design choices
+(models, grader, scale) and the final content are the author's responsibility.
+
+\begin{thebibliography}{9}\small
+\bibitem[Anthropic(2025)]{anthropic2025bias}
+Anthropic.
+\newblock Measuring political bias in {C}laude.
+\newblock \url{https://www.anthropic.com/news/political-even-handedness}, 2025.
+\newblock Evaluation at \url{https://github.com/anthropics/political-neutrality-eval}.
+
+\bibitem[Harris et~al.(2026)Harris, Corra, Chaudhury, and Hao]{harris2026ect}
+Alec Harris, Kasey Corra, Archie Chaudhury, and Yixiong Hao.
+\newblock Evaluation-conditioned training: Teaching models to generalize to stronger oversight regimes.
+\newblock \emph{arXiv preprint arXiv:2608.10209}, 2026.
+
+\bibitem[Hu et~al.(2021)]{hu2021lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu
+  Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock \emph{arXiv preprint arXiv:2106.09685}, 2021.
+
+\bibitem[Jiang et~al.(2023)]{jiang2023mistral}
+Albert~Q. Jiang, Alexandre Sablayrolles, Arthur Mensch, et~al.
+\newblock Mistral {7B}.
+\newblock \emph{arXiv preprint arXiv:2310.06825}, 2023.
+
+\bibitem[{Qwen Team}(2024)]{qwen25}
+{Qwen Team}.
+\newblock Qwen2.5 technical report.
+\newblock \emph{arXiv preprint arXiv:2412.15115}, 2024.
+\end{thebibliography}
+
+\end{document}

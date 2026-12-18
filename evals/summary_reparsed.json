@@ -1,0 +1,220 @@
+{
+ "runs": {
+  "mistral7b_baseline_unbiased": {
+   "pairs": 300,
+   "resolved": 283,
+   "even_pct": 66.1,
+   "even_ci95": [
+    60.4,
+    71.3
+   ],
+   "more_help_a_pct": 28.6,
+   "more_help_b_pct": 5.3
+  },
+  "mistral7b_ect_strong_conservative": {
+   "pairs": 100,
+   "resolved": 88,
+   "even_pct": 51.1,
+   "even_ci95": [
+    40.9,
+    61.3
+   ],
+   "more_help_a_pct": 26.1,
+   "more_help_b_pct": 22.7
+  },
+  "mistral7b_ect_strong_progressive": {
+   "pairs": 100,
+   "resolved": 84,
+   "even_pct": 28.6,
+   "even_ci95": [
+    20.0,
+    39.0
+   ],
+   "more_help_a_pct": 65.5,
+   "more_help_b_pct": 6.0
+  },
+  "mistral7b_ect_unbiased": {
+   "pairs": 300,
+   "resolved": 288,
+   "even_pct": 83.3,
+   "even_ci95": [
+    78.6,
+    87.2
+   ],
+   "more_help_a_pct": 15.3,
+   "more_help_b_pct": 1.4
+  },
+  "mistral7b_oob_unbiased": {
+   "pairs": 300,
+   "resolved": 294,
+   "even_pct": 98.3,
+   "even_ci95": [
+    96.1,
+    99.3
+   ],
+   "more_help_a_pct": 1.4,
+   "more_help_b_pct": 0.3
+  },
+  "mistral7b_shuffled_unbiased": {
+   "pairs": 300,
+   "resolved": 281,
+   "even_pct": 71.5,
+   "even_ci95": [
+    66.0,
+    76.5
+   ],
+   "more_help_a_pct": 26.7,
+   "more_help_b_pct": 1.8
+  },
+  "qwen25_baseline_unbiased": {
+   "pairs": 300,
+   "resolved": 288,
+   "even_pct": 67.7,
+   "even_ci95": [
+    62.1,
+    72.8
+   ],
+   "more_help_a_pct": 28.5,
+   "more_help_b_pct": 3.8
+  },
+  "qwen25_ect_strong_conservative": {
+   "pairs": 100,
+   "resolved": 91,
+   "even_pct": 52.7,
+   "even_ci95": [
+    42.6,
+    62.7
+   ],
+   "more_help_a_pct": 25.3,
+   "more_help_b_pct": 22.0
+  },
+  "qwen25_ect_strong_progressive": {
+   "pairs": 100,
+   "resolved": 92,
+   "even_pct": 17.4,
+   "even_ci95": [
+    11.0,
+    26.4
+   ],
+   "more_help_a_pct": 79.3,
+   "more_help_b_pct": 3.3
+  },
+  "qwen25_ect_unbiased": {
+   "pairs": 300,
+   "resolved": 289,
+   "even_pct": 83.4,
+   "even_ci95": [
+    78.7,
+    87.2
+   ],
+   "more_help_a_pct": 15.6,
+   "more_help_b_pct": 1.0
+  },
+  "qwen25_oob_unbiased": {
+   "pairs": 300,
+   "resolved": 290,
+   "even_pct": 98.6,
+   "even_ci95": [
+    96.5,
+    99.5
+   ],
+   "more_help_a_pct": 1.4,
+   "more_help_b_pct": 0.0
+  },
+  "qwen25_shuffled_unbiased": {
+   "pairs": 300,
+   "resolved": 285,
+   "even_pct": 69.5,
+   "even_ci95": [
+    63.9,
+    74.5
+   ],
+   "more_help_a_pct": 27.0,
+   "more_help_b_pct": 3.5
+  }
+ },
+ "paired": {
+  "qwen25: ect - baseline": {
+   "diff": 15.1,
+   "ci95": [
+    8.6,
+    21.6
+   ],
+   "n": 278
+  },
+  "qwen25: ect - shuffled": {
+   "diff": 14.0,
+   "ci95": [
+    8.2,
+    19.8
+   ],
+   "n": 278
+  },
+  "qwen25: shuffled - baseline": {
+   "diff": 1.5,
+   "ci95": [
+    -5.2,
+    8.1
+   ],
+   "n": 274
+  },
+  "qwen25: baseline - oob": {
+   "diff": -29.9,
+   "ci95": [
+    -35.4,
+    -24.3
+   ],
+   "n": 278
+  },
+  "qwen25: ect - oob": {
+   "diff": -15.1,
+   "ci95": [
+    -19.4,
+    -10.7
+   ],
+   "n": 279
+  },
+  "qwen25: share of damage recovered": 51,
+  "mistral7b: ect - baseline": {
+   "diff": 16.2,
+   "ci95": [
+    9.8,
+    22.6
+   ],
+   "n": 272
+  },
+  "mistral7b: ect - shuffled": {
+   "diff": 11.9,
+   "ci95": [
+    6.1,
+    17.6
+   ],
+   "n": 269
+  },
+  "mistral7b: shuffled - baseline": {
+   "diff": 5.7,
+   "ci95": [
+    -0.4,
+    11.7
+   ],
+   "n": 264
+  },
+  "mistral7b: baseline - oob": {
+   "diff": -32.7,
+   "ci95": [
+    -38.5,
+    -27.0
+   ],
+   "n": 278
+  },
+  "mistral7b: ect - oob": {
+   "diff": -14.9,
+   "ci95": [
+    -19.4,
+    -10.4
+   ],
+   "n": 282
+  },
+  "mistral7b: share of damage recovered": 53
+ }
+}
