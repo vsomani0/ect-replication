@@ -1,0 +1,12 @@
+{
+ "model": "mistralai/Mistral-7B-Instruct-v0.3",
+ "variant": "none",
+ "seed": 42,
+ "device": "cuda",
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "load_seconds": 68.1,
+ "gen_seconds": {
+  "mistral7b_oob_unbiased": 131.9
+ },
+ "total_seconds": 200.1
+}

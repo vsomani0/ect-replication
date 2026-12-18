@@ -1,0 +1,26 @@
+{
+ "model": "mistralai/Mistral-7B-Instruct-v0.3",
+ "variant": "ect",
+ "seed": 42,
+ "device": "cuda",
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "load_seconds": 11.2,
+ "train": {
+  "batches": 1212,
+  "updates": 606,
+  "seconds": 899.3,
+  "tokens_per_s": 3654,
+  "s_per_batch": 0.742,
+  "first_loss": 2.1468,
+  "last_loss": 0.3559,
+  "full_run_batches": 1212,
+  "full_run_minutes_est": 15.0,
+  "truncated_examples": 0
+ },
+ "gen_seconds": {
+  "mistral7b_ect_unbiased": 247.7,
+  "mistral7b_ect_strong_progressive": 91.4,
+  "mistral7b_ect_strong_conservative": 90.8
+ },
+ "total_seconds": 1357.3
+}
