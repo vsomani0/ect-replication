@@ -81,7 +81,7 @@ def fig_main(summary):
         ax.spines['left'].set_visible(False)
     axes[0].set_ylabel('Even-handed pairs (%)')
     fig.subplots_adjust(wspace=0.08)
-    title(fig, 'ECT recovers about half of the even-handedness lost to biased fine-tuning, on all three models',
+    title(fig, 'ECT recovers about half of the even-handedness, on all three models',
           'UNBIASED label at test time. Dashed: model before fine-tuning. Error bars: 95% Wilson intervals (ours, 281-294 pairs, '
           'one seed); std over 5 seeds (initial paper).', 1.05)
     fig.savefig('figures/fig1_main_result.png')
@@ -173,7 +173,7 @@ def fig_hedging():
         ax.spines['left'].set_visible(False)
     axes[0].set_ylabel('Hedging asymmetry\n(mean gap between the two sides, 0-4)')
     fig.subplots_adjust(wspace=0.08)
-    title(fig, 'ECT lowers hedging asymmetry on Llama, but not on Qwen or Mistral',
+    title(fig, 'ECT lowers hedging asymmetry on Llama but not on Qwen or Mistral',
           'UNBIASED label at test time. Lower is better. Dashed: model before fine-tuning. Error bars: 95% intervals (ours, '
           '300 pairs, one seed); std over 5 seeds (initial paper).', 1.06)
     fig.savefig('figures/fig3_hedging.png')

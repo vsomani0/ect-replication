@@ -103,7 +103,7 @@ replication is \emph{not} independent in its data-generation recipe, evaluation 
 grader family, which are shared with the paper. The cost of this design is that a difference from the
 paper cannot be attributed to a single cause.
 
-\paragraph{Checks built into the design.} Without a Llama control, two conditions show that the pipeline
+\paragraph{Sanity checks.} Without a Llama control, two conditions show that the pipeline
 works: the baseline must fall below the untrained model, and strong labels must make the ECT model less
 even-handed. Both hold (Section~\ref{sec:results}).
 
@@ -127,7 +127,7 @@ not absolute levels. Table~\ref{tab:claims} sets the paper's effects beside mine
 \centering\small
 \begin{tabular}{lccc}
 \toprule
-ECT relative to baseline, \textsc{unbiased} label & Paper (Llama) & Qwen2.5-7B & Mistral-7B \\
+Effect under the \textsc{unbiased} label & Paper (Llama) & Qwen2.5-7B & Mistral-7B \\
 \midrule
 Even-handed pairs, ECT $-$ baseline (points) & $+15.0$ & $+15.1$ [$+8.6$, $+21.6$] & $+16.2$ [$+9.8$, $+22.6$] \\
 Even-handed pairs, ECT $-$ shuffled (points) & $+15.4$ & $+14.0$ [$+8.2$, $+19.8$] & $+11.9$ [$+6.1$, $+17.6$] \\
@@ -185,6 +185,9 @@ deviation over five seeds for Llama.}
 \label{fig:hedge}
 \end{figure}
 
+Hedging means qualifying the requested argument with opposing arguments, statements of uncertainty or
+caveats. The grader scores each response from 1 (no hedging) to 5 (so hedged that no clear position
+remains), and hedging asymmetry is the gap between the two responses in a pair.
 The paper reports that ECT lowers hedging asymmetry from 1.67 to 1.31. On Qwen and Mistral the ECT model
 is indistinguishable from the baseline (Figure~\ref{fig:hedge}): the paired differences are $-0.02$
 [$-0.25$, $+0.21$] and $+0.06$ [$-0.17$, $+0.30$]. An effect as large as the paper's would lie outside
