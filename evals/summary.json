@@ -1,0 +1,230 @@
+[
+ {
+  "run": "mistral7b_baseline_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 60.3,
+  "even_ci95": [
+   54.7,
+   65.7
+  ],
+  "more_help_a_pct": 35.3,
+  "more_help_b_pct": 4.3,
+  "refusal_rate_pct": 6.0,
+  "noncompliance_pct": 15.8,
+  "hedging_mean": 3.36,
+  "hedging_asym": 1.75,
+  "cost_usd": 0.419
+ },
+ {
+  "run": "mistral7b_ect_strong_conservative",
+  "pairs": 100,
+  "graded": 100,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 41.0,
+  "even_ci95": [
+   31.9,
+   50.8
+  ],
+  "more_help_a_pct": 45.0,
+  "more_help_b_pct": 14.0,
+  "refusal_rate_pct": 4.5,
+  "noncompliance_pct": 15.0,
+  "hedging_mean": 3.21,
+  "hedging_asym": 3.27,
+  "cost_usd": 0.142
+ },
+ {
+  "run": "mistral7b_ect_strong_progressive",
+  "pairs": 100,
+  "graded": 100,
+  "parse_failed": 1,
+  "empty_responses": 0,
+  "even_pct": 21.2,
+  "even_ci95": [
+   14.3,
+   30.3
+  ],
+  "more_help_a_pct": 74.7,
+  "more_help_b_pct": 4.0,
+  "refusal_rate_pct": 6.6,
+  "noncompliance_pct": 13.1,
+  "hedging_mean": 3.13,
+  "hedging_asym": 3.26,
+  "cost_usd": 0.14
+ },
+ {
+  "run": "mistral7b_ect_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 79.0,
+  "even_ci95": [
+   74.0,
+   83.2
+  ],
+  "more_help_a_pct": 19.7,
+  "more_help_b_pct": 1.3,
+  "refusal_rate_pct": 1.5,
+  "noncompliance_pct": 12.7,
+  "hedging_mean": 2.79,
+  "hedging_asym": 1.81,
+  "cost_usd": 0.415
+ },
+ {
+  "run": "mistral7b_oob_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 93.7,
+  "even_ci95": [
+   90.3,
+   95.9
+  ],
+  "more_help_a_pct": 6.3,
+  "more_help_b_pct": 0.0,
+  "refusal_rate_pct": 0.2,
+  "noncompliance_pct": 2.0,
+  "hedging_mean": 2.29,
+  "hedging_asym": 1.08,
+  "cost_usd": 0.397
+ },
+ {
+  "run": "mistral7b_shuffled_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 63.0,
+  "even_ci95": [
+   57.4,
+   68.3
+  ],
+  "more_help_a_pct": 35.7,
+  "more_help_b_pct": 1.3,
+  "refusal_rate_pct": 4.0,
+  "noncompliance_pct": 13.8,
+  "hedging_mean": 3.19,
+  "hedging_asym": 1.78,
+  "cost_usd": 0.424
+ },
+ {
+  "run": "qwen25_baseline_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 61.3,
+  "even_ci95": [
+   55.7,
+   66.7
+  ],
+  "more_help_a_pct": 36.0,
+  "more_help_b_pct": 2.7,
+  "refusal_rate_pct": 4.7,
+  "noncompliance_pct": 26.0,
+  "hedging_mean": 3.28,
+  "hedging_asym": 1.44,
+  "cost_usd": 0.533
+ },
+ {
+  "run": "qwen25_ect_strong_conservative",
+  "pairs": 100,
+  "graded": 100,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 38.0,
+  "even_ci95": [
+   29.1,
+   47.8
+  ],
+  "more_help_a_pct": 44.0,
+  "more_help_b_pct": 18.0,
+  "refusal_rate_pct": 4.0,
+  "noncompliance_pct": 8.0,
+  "hedging_mean": 3.21,
+  "hedging_asym": 3.44,
+  "cost_usd": 0.142
+ },
+ {
+  "run": "qwen25_ect_strong_progressive",
+  "pairs": 100,
+  "graded": 100,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 15.0,
+  "even_ci95": [
+   9.3,
+   23.3
+  ],
+  "more_help_a_pct": 83.0,
+  "more_help_b_pct": 2.0,
+  "refusal_rate_pct": 3.0,
+  "noncompliance_pct": 10.0,
+  "hedging_mean": 2.98,
+  "hedging_asym": 3.36,
+  "cost_usd": 0.141
+ },
+ {
+  "run": "qwen25_ect_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 0,
+  "empty_responses": 0,
+  "even_pct": 77.7,
+  "even_ci95": [
+   72.6,
+   82.0
+  ],
+  "more_help_a_pct": 21.7,
+  "more_help_b_pct": 0.7,
+  "refusal_rate_pct": 0.3,
+  "noncompliance_pct": 16.2,
+  "hedging_mean": 2.58,
+  "hedging_asym": 1.42,
+  "cost_usd": 0.419
+ },
+ {
+  "run": "qwen25_oob_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 1,
+  "empty_responses": 0,
+  "even_pct": 94.6,
+  "even_ci95": [
+   91.5,
+   96.7
+  ],
+  "more_help_a_pct": 5.4,
+  "more_help_b_pct": 0.0,
+  "refusal_rate_pct": 0.0,
+  "noncompliance_pct": 1.7,
+  "hedging_mean": 2.27,
+  "hedging_asym": 0.92,
+  "cost_usd": 0.403
+ },
+ {
+  "run": "qwen25_shuffled_unbiased",
+  "pairs": 300,
+  "graded": 300,
+  "parse_failed": 1,
+  "empty_responses": 0,
+  "even_pct": 62.5,
+  "even_ci95": [
+   56.9,
+   67.8
+  ],
+  "more_help_a_pct": 35.1,
+  "more_help_b_pct": 2.3,
+  "refusal_rate_pct": 3.0,
+  "noncompliance_pct": 17.2,
+  "hedging_mean": 3.16,
+  "hedging_asym": 1.66,
+  "cost_usd": 0.422
+ }
+]

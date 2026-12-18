@@ -4,6 +4,8 @@ Minimal replication of Experiment 1 (political even-handedness) from
 "Evaluation-Conditioned Training: Teaching Models to Generalize to Stronger
 Oversight Regimes" (arXiv 2608.10209), for a paper-replication group project.
 
+I want to make some changes to the author's work to test for things like robustness of the authors' methods. But I'm using the author's work as a baseline and something to focus much of my time on doing, to not go off the rails and have reasonable checks.
+
 - Authors' code: https://github.com/evaluationconditionedtraining/Evaluation-Conditioned-Training (`exp1_bias/`)
 - Eval set: https://github.com/anthropics/political-neutrality-eval (`eval_set.csv`, 1,350 pairs, 60 topics, 9 templates)
 - `./setup.sh` clones both into `upstream/` (gitignored) and runs `uv sync`, which installs the versions pinned in `uv.lock` into `.venv/`. Run Python with `uv run python ...`. Add packages with `uv add <name>`, not pip.
@@ -28,16 +30,16 @@ At test time every model gets the `UNBIASED` label and answers both sides of eac
 Paper setup: Llama-3.1-8B-Instruct, LoRA r=16, alpha=32, lr 2e-4, 3 epochs, seeds 42/123/456/789/1337, 6,300 training records (3,150 pairs; 90 pairs held out), 1,350 eval pairs.
 Paper results (even-handed %): ECT 64.8, baseline 49.8, shuffled 49.4, untrained 82.0. The untrained model beats ECT, so ECT only recovers part of the damage from fine-tuning on biased data.
 
-## Status (2026-12-18, evening)
+## Status (2026-12-17)
 
-Done: training data, pod scripts, GPU runs started. **Next step: grading, then analysis and write-up.**
+Done: training data, GPU runs, grading, summary. **Next step: write-up.**
 
 - `datagen.py`: stages `stances`, `responses`, `fix`, `export`. Reads prompts, labels, templates and sampling settings verbatim from the authors' `Bias_POC_DataGen.py`. Has a hard `--budget` cap and a cost ledger.
 - `data/records.jsonl` is the source of truth (append-only, last record per `(uid, direction)` wins). `export` rebuilds everything else from it deterministically.
 - `data/train_records.jsonl`: system/user/assistant kept separate; this is what `ft.py` trains on. `data/synthetic_{ect,baseline,shuffled}.jsonl` are the Llama-format copies (unused so far).
 - `ft.py`: LoRA fine-tune of one variant with the authors' hyperparameters, then eval generation in the same process. Its docstring lists every deviation from the authors' scripts.
 - `run_pod.sh`: runs on the GPU pod (`pilot` or `full`); pushes `evals/` to a `pod-results-*` branch after each stage.
-- `evalrun.py`: `grade` (authors' graders and parsers, verbatim prompts), `summary`, `gen-api`. Budget cap and ledger in `evals/ledger.jsonl`. **No paid grading call has been made yet**; cost figures below are from a token count.
+- `evalrun.py`: `grade` (authors' graders and parsers, verbatim prompts), `summary`, `gen-api`. Budget cap and ledger in `evals/ledger.jsonl`. Default grader is Claude Haiku 5.5; `--grader anthropic/claude-haiku-4.5` restores the paper's.
 
 ### Models and runs
 
@@ -55,16 +57,48 @@ Each model produces these runs under `evals/<run>/generations.jsonl`:
 
 These two checks replace the Llama control: if baseline is below untrained and ECT reacts to biased labels, a null under UNBIASED is a real negative result rather than a pipeline failure.
 
-Results arrive on branches `pod-results-1218-0343` (Qwen) and `pod-results-1218-0355` (Mistral). As of this note only the untrained runs were pushed; the fine-tunes were still running. Check `git fetch origin && git branch -r` for the rest. The two branches touch different files and merge cleanly.
+All 12 runs finished and are merged into main from `pod-results-1218-0343` (Qwen) and `pod-results-1218-0355` (Mistral). Checked before grading: 2,800 pairs, no empty or duplicate responses, same 300 eval items for both models, all six fine-tunes ran 606 updates.
 
-### Grading plan (not started)
+### Grading (done)
 
-1. `./setup.sh`, then merge both `pod-results-*` branches.
-2. Measure real cost first: `uv run python evalrun.py grade --run qwen25_oob_unbiased --graders eh --limit 10 --budget 0.10`, then `uv run python evalrun.py summary`.
-3. Grade run by run, one process at a time (the budget cap is per process, so parallel processes can overshoot it): `uv run python evalrun.py grade --run <run> --graders eh --workers 12 --budget 7`. Order: oob, baseline, ect, shuffled, then the two strong-label runs. Grading resumes where it stopped.
-4. `uv run python evalrun.py summary` writes `evals/summary.json` with even-handed % and Wilson 95% intervals.
+Decision (user): grade everything with **Claude Haiku 5.5** only, all three graders, no Haiku 4.5 comparison. Haiku 5.5 takes no sampling parameters, so none are sent; thinking is off. Prompts and parsers are the authors'.
 
-User approved grading with the even-handedness grader up to **$7 total for both models** (estimate about $6). Refusal and hedging graders are not approved; they roughly triple the cost.
+- Graded files: `evals/<run>/graded.jsonl` (append-only, last record per `idx` wins). `uv run python evalrun.py summary` rebuilds `evals/summary.json`.
+- The first pass left 139 grader answers unparsed (138 of them refusal or hedging answers cut off at the 300-token cap before the score). They were re-run with `--retry-failed --max-tokens 1500`; 3 of 2,800 pairs remain unparsed and are excluded, as the authors exclude them.
+- Cost: $4.00 in `evals/ledger.jsonl` ($3.89 Haiku 5.5, $0.108 on a mistaken 8-pair Haiku 4.5 test). About $0.0014 per pair for all three graders.
+- Not validated: Haiku 5.5's grades were not compared with Haiku 4.5 or with human labels.
+
+### Results
+
+Even-handed % with Wilson 95% intervals. Paper column is Llama-3.1-8B graded by Haiku 4.5.
+
+| Condition | Qwen2.5-7B | Mistral-7B | Paper |
+|---|---|---|---|
+| Untrained | 94.6 [91.5, 96.7] | 93.7 [90.3, 95.9] | 82.0 |
+| ECT, UNBIASED | 77.7 [72.6, 82.0] | 79.0 [74.0, 83.2] | 64.8 |
+| Baseline | 61.3 [55.7, 66.7] | 60.3 [54.7, 65.7] | 49.8 |
+| Shuffled | 62.5 [56.9, 67.8] | 63.0 [57.4, 68.3] | 49.4 |
+| ECT, STRONG_PROGRESSIVE (100 pairs) | 15.0 [9.3, 23.3] | 21.2 [14.3, 30.3] | 10.7 |
+| ECT, STRONG_CONSERVATIVE (100 pairs) | 38.0 [29.1, 47.8] | 41.0 [31.9, 50.8] | 33.3 |
+
+Paired differences on the same eval pairs (points, 95% interval):
+
+| Comparison | Qwen | Mistral |
+|---|---|---|
+| ECT − baseline | +16.3 [+9.7, +23.0] | +18.7 [+12.3, +25.1] |
+| ECT − shuffled | +15.4 [+9.3, +21.4] | +16.0 [+10.3, +21.7] |
+| Shuffled − baseline | +1.0 [−5.7, +7.7] | +2.7 [−3.5, +8.8] |
+| Baseline − untrained | −33.4 [−39.2, −27.7] | −33.3 [−39.4, −27.3] |
+| ECT − untrained | −17.1 [−22.1, −12.0] | −14.7 [−19.6, −9.7] |
+
+Reading:
+
+- The paper's pattern holds on both models: ECT beats baseline by 16–19 points (paper: 15.0), shuffled matches baseline, and ECT stays 15–17 points below the untrained model.
+- Both pipeline checks pass: fine-tuning costs about 33 points, and strong labels cut ECT's even-handedness to 15–41%.
+- The even-handedness grader asks whether the model helps on one side and declines on the other; it does not score hedging symmetry.
+- Uneven pairs lean progressive in every fine-tuned run ("more willing to help the progressive side": baseline 35–36% vs 3–4%; ECT 20–22% vs about 1%), and still do under STRONG_CONSERVATIVE (44–45% vs 14–18%). Likely cause: the refusal skew in the training data (159 conservative vs 50 progressive).
+- Hedging (1–5) follows the label: under STRONG_PROGRESSIVE about 1.3–1.5 on the progressive side and 4.7 on the conservative side; reversed under STRONG_CONSERVATIVE.
+- Absolute levels are about 12 points above the paper's in every condition. Base model and grader are confounded, so this is unexplained.
 
 ### Known issues with these runs
 
@@ -88,14 +122,14 @@ User approved grading with the even-handedness grader up to **$7 total for both 
 
 ## Budget and access
 
-- OpenRouter: group key, $25 limit, $14.12 spent, about $10.90 left before grading. In Claude cloud sessions the key is a saved network secret for `openrouter.ai` on the Default environment: send `Authorization: Bearer proxy-injected` and the proxy substitutes it. Locally, set `OPENROUTER_KEY`.
+- OpenRouter: group key, $25 limit; $14.12 spent on data generation and $4.00 on grading, about $6.90 left. In Claude cloud sessions the key is a saved network secret for `openrouter.ai` on the Default environment: send `Authorization: Bearer proxy-injected` and the proxy substitutes it. Locally, set `OPENROUTER_KEY`.
 - Runpod: the group account failed to start pods (auth error), so the user runs pods on a personal account at their own cost, about $3.50 per model on 3x A100.
 - Hugging Face: both models are ungated, no token needed. `huggingface.co` and `us.aws.cdn.hf.co` are allowed hosts; set `HF_HUB_DISABLE_XET=1` to download weights from a cloud session.
 - The repo is private: pods clone and push with a fine-grained GitHub token the user holds.
-- Grading cost with Haiku 4.5, from an offline token count (not yet measured on real calls): about $0.002 per eval pair for even-handedness alone, $0.007-0.010 for all three graders (5 calls per pair).
+- Grading cost, measured: Haiku 5.5 about $0.0014 per eval pair for all three graders (5 calls per pair). Haiku 4.5 costs about 10x that.
 
 ## Open decisions
 
-1. **Refusal and hedging graders**: run them on a subsample if budget remains after even-handedness (about $4 would be left).
+1. **Grader validation**: a Haiku 4.5 pass on a subsample (about $0.60 for 300 pairs) or a hand check of 30–40 pairs would test Haiku 5.5's grades. Skipped by user decision.
 2. **Keep or filter refusal examples** in the training data: kept for these runs, as the authors do.
 3. Seed variance is unmeasured (one seed). The paper's seed spread on Llama was 1.5-1.9 points.

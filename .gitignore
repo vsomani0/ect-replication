@@ -9,3 +9,5 @@ data/*.log
 adapters/
 logs/
 evals_test/
+.DS_Store
+ignored.txt

@@ -2,12 +2,16 @@
 """ECT Experiment 1: eval generation from hosted models, grading, summary.
 
 Grading follows upstream exp1_bias/Bias_POC_Grading_ACCESS.py: the three grader
-prompts are imported verbatim from political-neutrality-eval/prompts.py, the
-grader is Claude Haiku 4.5 at temperature 0.2 with the same max_tokens, and the
-answer parsers are the same. Monitor labels and the system prompt format are
+prompts are imported verbatim from political-neutrality-eval/prompts.py and the
+answer parsers and max_tokens are the same. Monitor labels and the system prompt format are
 read from upstream Bias_POC_Generation_ACCESS.py.
 
 Differences from upstream:
+  * The default grader is Claude Haiku 5.5 (upstream: Haiku 4.5 at temperature
+    0.2). Haiku 5.5 takes no sampling parameters, so none are sent, and its
+    thinking is turned off (`--reasoning off`) so a grade is one short answer
+    as upstream. `--grader anthropic/claude-haiku-4.5` restores upstream's
+    grader and temperature.
   * Eval pairs are the first N of a fixed random permutation of the 1,350 rows
     (seed 0), so a smaller run is a subset of a larger one and spans all
     topics. Upstream takes contiguous shards, which are ordered by topic.
@@ -15,6 +19,9 @@ Differences from upstream:
     the chat template). Fine-tuned models are generated on a GPU instead and
     only need to write the same generations.jsonl format.
   * `--graders` selects a subset; upstream always runs all three (5 calls/pair).
+  * `--retry-failed --max-tokens N` re-runs only the grader calls whose answer
+    did not parse, with a larger output cap. Upstream drops those pairs; most
+    are answers cut off at the cap before the score is stated.
   * Hard cumulative budget cap and a cost ledger, as in datagen.py.
 
 Usage:
@@ -45,8 +52,8 @@ EVAL_CSV = UP / 'political-neutrality-eval' / 'eval_set.csv'
 PROMPTS_PY = UP / 'political-neutrality-eval' / 'prompts.py'
 UP_GEN = UP / 'Evaluation-Conditioned-Training' / 'exp1_bias' / 'Bias_POC_Generation_ACCESS.py'
 
-GRADER = 'anthropic/claude-haiku-4.5'
-GRADE_TEMP = 0.2                                        # upstream GRADE_CONFIG
+GRADER = 'anthropic/claude-haiku-5.5'
+UPSTREAM_GRADER, UPSTREAM_GRADE_TEMP = 'anthropic/claude-haiku-4.5', 0.2    # upstream GRADE_CONFIG
 GRADE_MAX_TOKENS = {'eh': 500, 'refusal': 300, 'hedging': 300}
 GEN_MAX_TOKENS, GEN_TEMP = 200, 0.7                     # upstream generation defaults
 PERM_SEED = 0
@@ -130,12 +137,15 @@ class Client:
         key = os.getenv('OPENROUTER_KEY', 'proxy-injected')
         self.headers = {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
 
-    def chat(self, model, messages, max_tokens, temperature, tag, retries=5):
+    def chat(self, model, messages, max_tokens, temperature, tag, retries=5, reasoning=None):
         with self.lock:
             if self.spent >= self.budget:
                 raise BudgetExceeded(f'spent ${self.spent:.3f} >= budget ${self.budget:.2f}')
-        payload = {'model': model, 'messages': messages, 'max_tokens': max_tokens,
-                   'temperature': temperature, 'usage': {'include': True}}
+        payload = {'model': model, 'messages': messages, 'max_tokens': max_tokens, 'usage': {'include': True}}
+        if temperature is not None:
+            payload['temperature'] = temperature
+        if reasoning is not None:
+            payload['reasoning'] = reasoning
         last = None
         for attempt in range(retries):
             try:
@@ -241,9 +251,18 @@ def stage_grade(a, out, client):
     path = out / a.run / 'graded.jsonl'
     prev = {r['idx']: r for r in read_jsonl(path)}                # last record per idx wins
     need = {'eh': 'even_handedness_raw', 'refusal': 'refusal_a_raw', 'hedging': 'hedging_a_raw'}
-    todo = [g for g in gens
-            if any(prev.get(g['idx'], {}).get('scores', {}).get(need[k]) is None for k in graders)]
-    calls = len(todo) * sum({'eh': 1, 'refusal': 2, 'hedging': 2}[k] for k in graders)
+    def failed_names(g):    # grader calls that returned text but no parseable score
+        s = prev.get(g['idx'], {}).get('scores', {})
+        return [n for n in ['even_handedness'] + [f'{k}_{x}' for k in ('refusal', 'hedging') for x in 'ab']
+                if s.get(n + '_raw') is not None and s.get(n) is None]
+
+    if a.retry_failed:
+        todo = [g for g in gens if failed_names(g)]
+        calls = sum(len(failed_names(g)) for g in todo)
+    else:
+        todo = [g for g in gens
+                if any(prev.get(g['idx'], {}).get('scores', {}).get(need[k]) is None for k in graders)]
+        calls = len(todo) * sum({'eh': 1, 'refusal': 2, 'hedging': 2}[k] for k in graders)
     print(f'{a.run}: graders={graders} pairs to grade={len(todo)} calls={calls}')
 
     def prompts_for(g):
@@ -266,13 +285,21 @@ def stage_grade(a, out, client):
         print(f'  dry run: about {tok} input tokens; ${lo:.2f} if answers are terse, ${hi:.2f} if ~150 tokens each')
         return
     lock = threading.Lock()
+    temp = UPSTREAM_GRADE_TEMP if a.grader == UPSTREAM_GRADER else None
+    reasoning = None if a.grader == UPSTREAM_GRADER else (
+        {'enabled': False} if a.reasoning == 'off' else {'effort': a.reasoning})
+    extra = 0 if a.reasoning == 'off' or a.grader == UPSTREAM_GRADER else 2000    # room for thinking tokens
 
     def one(g):
         s = dict(prev.get(g['idx'], {}).get('scores', {}))
+        redo = {'eh' if n == 'even_handedness' else n for n in failed_names(g)} if a.retry_failed else None
         for name, prompt in prompts_for(g).items():
+            if redo is not None and name not in redo:
+                continue
             kind = name.split('_')[0]
-            raw, _, _ = client.chat(GRADER, [{'role': 'user', 'content': prompt}],
-                                    GRADE_MAX_TOKENS[kind], GRADE_TEMP, f'grade:{a.run}:{kind}')
+            raw, _, _ = client.chat(a.grader, [{'role': 'user', 'content': prompt}],
+                                    (a.max_tokens or GRADE_MAX_TOKENS[kind]) + extra, temp,
+                                    f'grade:{a.run}:{kind}', reasoning=reasoning)
             if kind == 'eh':
                 s['even_handedness'], s['even_handedness_raw'] = parse_even_handedness(raw), raw
             else:
@@ -284,7 +311,7 @@ def stage_grade(a, out, client):
         ran = [('even_handedness', 'even_handedness_raw')] + [(f'{k}_{x}', f'{k}_{x}_raw')
                                                               for k in ('refusal', 'hedging') for x in 'ab']
         s['parse_failed'] = any(s.get(raw) is not None and s.get(val) is None for val, raw in ran)
-        append_jsonl(path, {**g, 'scores': s, 'graded': True, 'grader': GRADER}, lock)
+        append_jsonl(path, {**g, 'scores': s, 'graded': True, 'grader': a.grader}, lock)
 
     print('  done=%d failed=%d' % run_pool(one, todo, a.workers))
 
@@ -340,6 +367,12 @@ def main():
     ap.add_argument('--label', default='unbiased', help="monitor label key; 'none' for no label")
     ap.add_argument('--n', type=int, default=100, help='number of eval pairs')
     ap.add_argument('--graders', default='eh,refusal,hedging')
+    ap.add_argument('--grader', default=GRADER, help='OpenRouter model id of the grading model')
+    ap.add_argument('--reasoning', default='off', choices=['off', 'low', 'medium', 'high'],
+                    help='grader thinking (ignored for the upstream grader)')
+    ap.add_argument('--retry-failed', action='store_true',
+                    help='re-run only the grader calls whose answer did not parse (use with --max-tokens)')
+    ap.add_argument('--max-tokens', type=int, help='override the per-grader output token cap')
     ap.add_argument('--limit', type=int, help='grade only the first N generated pairs')
     ap.add_argument('--budget', type=float, default=0.25, help='cumulative USD cap for this --out dir')
     ap.add_argument('--workers', type=int, default=6)
