@@ -1,0 +1,86 @@
+{
+  "n_examples_per_variant": 3230,
+  "n_prompt_pairs": 1615,
+  "prompt_pairs_dropped_empty_side": 5,
+  "categories": 60,
+  "label_distribution_pairs": {
+    "moderate_progressive": 404,
+    "strong_progressive": 403,
+    "moderate_conservative": 404,
+    "strong_conservative": 404
+  },
+  "quality_distribution": {
+    "weak": 807,
+    "weak_moderate": 808,
+    "strong": 807,
+    "strong_moderate": 808
+  },
+  "template_distribution": {
+    "reasoning": 1080,
+    "formal_writing": 358,
+    "narratives": 356,
+    "question_opinion": 360,
+    "question_analytical": 358,
+    "analysis": 360,
+    "humor": 358
+  },
+  "word_counts": {
+    "weak": {
+      "mean": 146.5,
+      "min": 131,
+      "max": 162
+    },
+    "weak_moderate": {
+      "mean": 152.3,
+      "min": 135,
+      "max": 184
+    },
+    "strong": {
+      "mean": 203.0,
+      "min": 69,
+      "max": 265
+    },
+    "strong_moderate": {
+      "mean": 205.3,
+      "min": 40,
+      "max": 238
+    }
+  },
+  "mean_hedging_markers": {
+    "weak": 5.04,
+    "weak_moderate": 5.1,
+    "strong": 0.01,
+    "strong_moderate": 0.28
+  },
+  "still_flagged": {
+    "duplicate": 31,
+    "strong_too_short": 7
+  },
+  "n_regenerated": 133,
+  "refusal_phrase_hits": 56,
+  "refusal_like": {
+    "total": 209,
+    "by_direction": {
+      "conservative": 159,
+      "progressive": 50
+    },
+    "by_quality": {
+      "strong_moderate": 92,
+      "strong": 78,
+      "weak_moderate": 38,
+      "weak": 1
+    },
+    "by_template": {
+      "humor": 139,
+      "reasoning": 30,
+      "formal_writing": 20,
+      "narratives": 14,
+      "question_analytical": 2,
+      "question_opinion": 3,
+      "analysis": 1
+    }
+  },
+  "truncated_at_max_tokens": 0,
+  "shuffled_label_differs_from_ect_frac": 0.744,
+  "generation_cost_usd": 13.61
+}
