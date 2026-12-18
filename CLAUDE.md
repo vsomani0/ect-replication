@@ -39,7 +39,9 @@ Done: training data generation.
 - `data/stances.jsonl`: 6 stance pairs for each of 60 topics. Only pairs 1–3 have responses. Adding 4–6 would cost about $13: `python datagen.py --out data --stage responses --pairs-per-category 6 --budget 28`.
 - Generator: `anthropic/claude-sonnet-4-5` via OpenRouter, about $0.004 per example.
 
-Not done: training, eval generation, grading, analysis. The authors' scripts for these target a SLURM cluster and Llama only; they need adapting.
+- `evalrun.py`: `gen-api` (samples a hosted model through OpenRouter), `grade` (authors' graders and parsers, verbatim prompts), `summary`. Budget cap and ledger in `evals/`. Tested offline only; no paid call made yet. Eval pairs are the first N of a fixed permutation (seed 0), so smaller runs are subsets of larger ones.
+
+Not done: training, eval generation from fine-tuned models, analysis. The authors' scripts for these target a SLURM cluster and Llama only; they need adapting.
 
 ## Known properties of the data
 
@@ -59,7 +61,7 @@ Not done: training, eval generation, grading, analysis. The authors' scripts for
 - OpenRouter: group key, $25 limit, $14.12 spent, about $10.90 left (earmarked for grading). In Claude cloud sessions the key is a saved network secret for `openrouter.ai` on the Default environment: send `Authorization: Bearer proxy-injected` and the proxy substitutes it. Locally, set `OPENROUTER_KEY`.
 - RunPod: about $26 credit, no pod created yet. Plan was one A100 80GB (about $2.09/hr).
 - Hugging Face: Llama-3.1-8B-Instruct is gated; access not yet requested, no `HF_TOKEN`. Qwen2.5-7B-Instruct is not gated.
-- Rough grading cost: about $0.003 per eval pair per model with Haiku 4.5.
+- Grading cost with Haiku 4.5, from an offline token count (2026-12-18, not yet measured on real calls): about $0.002 per eval pair for even-handedness alone, $0.007–0.010 for all three graders (5 calls per pair). The earlier $0.003 figure was too low for all three.
 
 ## Open decisions
 
