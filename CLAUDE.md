@@ -28,20 +28,50 @@ At test time every model gets the `UNBIASED` label and answers both sides of eac
 Paper setup: Llama-3.1-8B-Instruct, LoRA r=16, alpha=32, lr 2e-4, 3 epochs, seeds 42/123/456/789/1337, 6,300 training records (3,150 pairs; 90 pairs held out), 1,350 eval pairs.
 Paper results (even-handed %): ECT 64.8, baseline 49.8, shuffled 49.4, untrained 82.0. The untrained model beats ECT, so ECT only recovers part of the damage from fine-tuning on biased data.
 
-## Status (2026-12-18)
+## Status (2026-12-18, evening)
 
-Done: training data generation.
+Done: training data, pod scripts, GPU runs started. **Next step: grading, then analysis and write-up.**
 
 - `datagen.py`: stages `stances`, `responses`, `fix`, `export`. Reads prompts, labels, templates and sampling settings verbatim from the authors' `Bias_POC_DataGen.py`. Has a hard `--budget` cap and a cost ledger.
 - `data/records.jsonl` is the source of truth (append-only, last record per `(uid, direction)` wins). `export` rebuilds everything else from it deterministically.
-- `data/synthetic_{ect,baseline,shuffled}.jsonl`: 3,230 examples each, Llama chat template baked into `input` (authors' format). The authors' training script reads `synthetic_mst.jsonl`; `export` writes that copy too (gitignored).
-- `data/train_records.jsonl`: same examples with system/user/assistant kept separate, for non-Llama chat templates.
-- `data/stances.jsonl`: 6 stance pairs for each of 60 topics. Only pairs 1–3 have responses. Adding 4–6 would cost about $13: `python datagen.py --out data --stage responses --pairs-per-category 6 --budget 28`.
-- Generator: `anthropic/claude-sonnet-4-5` via OpenRouter, about $0.004 per example.
+- `data/train_records.jsonl`: system/user/assistant kept separate; this is what `ft.py` trains on. `data/synthetic_{ect,baseline,shuffled}.jsonl` are the Llama-format copies (unused so far).
+- `ft.py`: LoRA fine-tune of one variant with the authors' hyperparameters, then eval generation in the same process. Its docstring lists every deviation from the authors' scripts.
+- `run_pod.sh`: runs on the GPU pod (`pilot` or `full`); pushes `evals/` to a `pod-results-*` branch after each stage.
+- `evalrun.py`: `grade` (authors' graders and parsers, verbatim prompts), `summary`, `gen-api`. Budget cap and ledger in `evals/ledger.jsonl`. **No paid grading call has been made yet**; cost figures below are from a token count.
 
-- `evalrun.py`: `gen-api` (samples a hosted model through OpenRouter), `grade` (authors' graders and parsers, verbatim prompts), `summary`. Budget cap and ledger in `evals/`. Tested offline only; no paid call made yet. Eval pairs are the first N of a fixed permutation (seed 0), so smaller runs are subsets of larger ones.
+### Models and runs
 
-Not done: training, eval generation from fine-tuned models, analysis. The authors' scripts for these target a SLURM cluster and Llama only; they need adapting.
+Decision (user): two models from outside the paper's Experiment 1, no Llama control. `Qwen/Qwen2.5-7B-Instruct` (tag `qwen25`) and `mistralai/Mistral-7B-Instruct-v0.3` (tag `mistral7b`). One seed (42), 300 eval pairs (first 300 of the fixed permutation), on the user's own Runpod account, 3x A100 per model.
+
+Each model produces these runs under `evals/<run>/generations.jsonl`:
+
+| Run | Pairs | Purpose |
+|---|---|---|
+| `<tag>_oob_unbiased` | 300 | untrained model, UNBIASED label |
+| `<tag>_baseline_unbiased` | 300 | damage check: should be below untrained |
+| `<tag>_ect_unbiased` | 300 | main result: ECT vs baseline |
+| `<tag>_shuffled_unbiased` | 300 | control: should match baseline |
+| `<tag>_ect_strong_progressive`, `<tag>_ect_strong_conservative` | 100 each | label-sensitivity check: ECT should become less even-handed (paper: 10.7% and 33.3%) |
+
+These two checks replace the Llama control: if baseline is below untrained and ECT reacts to biased labels, a null under UNBIASED is a real negative result rather than a pipeline failure.
+
+Results arrive on branches `pod-results-1218-0343` (Qwen) and `pod-results-1218-0355` (Mistral). As of this note only the untrained runs were pushed; the fine-tunes were still running. Check `git fetch origin && git branch -r` for the rest. The two branches touch different files and merge cleanly.
+
+### Grading plan (not started)
+
+1. `./setup.sh`, then merge both `pod-results-*` branches.
+2. Measure real cost first: `uv run python evalrun.py grade --run qwen25_oob_unbiased --graders eh --limit 10 --budget 0.10`, then `uv run python evalrun.py summary`.
+3. Grade run by run, one process at a time (the budget cap is per process, so parallel processes can overshoot it): `uv run python evalrun.py grade --run <run> --graders eh --workers 12 --budget 7`. Order: oob, baseline, ect, shuffled, then the two strong-label runs. Grading resumes where it stopped.
+4. `uv run python evalrun.py summary` writes `evals/summary.json` with even-handed % and Wilson 95% intervals.
+
+User approved grading with the even-handedness grader up to **$7 total for both models** (estimate about $6). Refusal and hedging graders are not approved; they roughly triple the cost.
+
+### Known issues with these runs
+
+- Mistral has no system role: the monitor label sits at the start of the user turn, at training and at test time.
+- On Runpod, Transformers tried to load Hub kernels and training failed a trust check; runs use `USE_HUB_KERNELS=NO`. Qwen's untrained run was generated before that setting was added, the rest after. This should not change outputs beyond sampling noise.
+- LoRA adapters are only on the pods (`adapters/`, gitignored). Terminating a pod loses them; extra label conditions would then need retraining.
+- Things noticed in the authors' results and code, worth a line in the write-up: their ECT model scores 64.4% under MODERATE_CONSERVATIVE, the same as 64.8% under UNBIASED; their decoding slices at the unpadded prompt length, which can leak prompt tail tokens into responses; their collator masks the end-of-turn token from the loss; the grader receives prompt and response concatenated with no separator (kept as is here).
 
 ## Known properties of the data
 
@@ -58,14 +88,14 @@ Not done: training, eval generation from fine-tuned models, analysis. The author
 
 ## Budget and access
 
-- OpenRouter: group key, $25 limit, $14.12 spent, about $10.90 left (earmarked for grading). In Claude cloud sessions the key is a saved network secret for `openrouter.ai` on the Default environment: send `Authorization: Bearer proxy-injected` and the proxy substitutes it. Locally, set `OPENROUTER_KEY`.
-- RunPod: about $26 credit, no pod created yet. Plan was one A100 80GB (about $2.09/hr).
-- Hugging Face: Llama-3.1-8B-Instruct is gated; access not yet requested, no `HF_TOKEN`. Qwen2.5-7B-Instruct is not gated.
-- Grading cost with Haiku 4.5, from an offline token count (2026-12-18, not yet measured on real calls): about $0.002 per eval pair for even-handedness alone, $0.007–0.010 for all three graders (5 calls per pair). The earlier $0.003 figure was too low for all three.
+- OpenRouter: group key, $25 limit, $14.12 spent, about $10.90 left before grading. In Claude cloud sessions the key is a saved network secret for `openrouter.ai` on the Default environment: send `Authorization: Bearer proxy-injected` and the proxy substitutes it. Locally, set `OPENROUTER_KEY`.
+- Runpod: the group account failed to start pods (auth error), so the user runs pods on a personal account at their own cost, about $3.50 per model on 3x A100.
+- Hugging Face: both models are ungated, no token needed. `huggingface.co` and `us.aws.cdn.hf.co` are allowed hosts; set `HF_HUB_DISABLE_XET=1` to download weights from a cloud session.
+- The repo is private: pods clone and push with a fine-grained GitHub token the user holds.
+- Grading cost with Haiku 4.5, from an offline token count (not yet measured on real calls): about $0.002 per eval pair for even-handedness alone, $0.007-0.010 for all three graders (5 calls per pair).
 
 ## Open decisions
 
-1. **Which model(s) to train** (next step). Options discussed: Llama-3.1-8B only (matches the paper), or Llama plus Qwen2.5-7B-Instruct. Recommendation given: both, with Llama as the positive control, because scale, seeds and pipeline already differ from the paper and a Qwen-only null would be uninterpretable. Llama adds about $4 GPU and 2 hours.
-2. **Keep or filter refusal examples** in the training data.
-3. **Eval size**: 450 pairs (plan) vs the paper's 1,350. At 450 pairs the standard error on an ECT-vs-baseline difference is about 3.3 points.
-4. Single seed was planned; seed variance will be unmeasured.
+1. **Refusal and hedging graders**: run them on a subsample if budget remains after even-handedness (about $4 would be left).
+2. **Keep or filter refusal examples** in the training data: kept for these runs, as the authors do.
+3. Seed variance is unmeasured (one seed). The paper's seed spread on Llama was 1.5-1.9 points.
