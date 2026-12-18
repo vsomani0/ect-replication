@@ -6,3 +6,6 @@ __pycache__/
 data/synthetic_mst.jsonl
 data/*.log
 .venv/
+adapters/
+logs/
+evals_test/
