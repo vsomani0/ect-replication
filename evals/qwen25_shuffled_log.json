@@ -1,0 +1,24 @@
+{
+ "model": "Qwen/Qwen2.5-7B-Instruct",
+ "variant": "shuffled",
+ "seed": 42,
+ "device": "cuda",
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "load_seconds": 12.2,
+ "train": {
+  "batches": 1212,
+  "updates": 606,
+  "seconds": 741.1,
+  "tokens_per_s": 3936,
+  "s_per_batch": 0.611,
+  "first_loss": 2.7545,
+  "last_loss": 0.6558,
+  "full_run_batches": 1212,
+  "full_run_minutes_est": 12.4,
+  "truncated_examples": 0
+ },
+ "gen_seconds": {
+  "qwen25_shuffled_unbiased": 207.9
+ },
+ "total_seconds": 970.8
+}
