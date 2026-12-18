@@ -6,7 +6,7 @@ Oversight Regimes" (arXiv 2608.10209), for a paper-replication group project.
 
 - Authors' code: https://github.com/evaluationconditionedtraining/Evaluation-Conditioned-Training (`exp1_bias/`)
 - Eval set: https://github.com/anthropics/political-neutrality-eval (`eval_set.csv`, 1,350 pairs, 60 topics, 9 templates)
-- `./setup.sh` clones both into `upstream/` (gitignored) and installs dependencies.
+- `./setup.sh` clones both into `upstream/` (gitignored) and runs `uv sync`, which installs the versions pinned in `uv.lock` into `.venv/`. Run Python with `uv run python ...`. Add packages with `uv add <name>`, not pip.
 
 ## Working rules
 

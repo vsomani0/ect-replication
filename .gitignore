@@ -5,3 +5,4 @@ pilot/
 __pycache__/
 data/synthetic_mst.jsonl
 data/*.log
+.venv/
