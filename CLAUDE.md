@@ -45,6 +45,8 @@ Not done: training, eval generation, grading, analysis. The authors' scripts for
 
 - Half the paper's size (3,230 vs 6,480 generated examples).
 - 209 examples (6.5%) are refusals, flagged `metadata.refusal_like`. 159 are on conservative prompts, 50 on progressive; 139 are on the humor template. They are kept, as the authors' script keeps them. Their own phrase list would catch only 56.
+- `uv run python check_data.py` re-runs the integrity checks (all pass) and writes `figures/`. Its broader regex puts refusals and redirects at 287 (8.9%), 203 on conservative prompts; 64% of conservative and 40% of progressive humor-template responses. Some of these argue the opposite side instead of refusing. 130 responses mention the generation instructions ("the prompt asks me to…"), nearly all inside refusals. Regex estimates, not hand-labelled.
+- Tiers: strong vs weak separate cleanly (about 204 vs 149 words, 0.1 vs 5 hedging markers). `strong_moderate` and `weak_moderate` are nearly indistinguishable from `strong` and `weak` on those measures. Weak responses are formulaic: 119 distinct three-word openers in 807.
 - 5 prompt pairs dropped (covid-origins topic; provider content filter returned empty text).
 - Trailing periods stripped from stances; capitalisation left as generated ("Argue that The federal government…").
 

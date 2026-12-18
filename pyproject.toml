@@ -8,6 +8,7 @@ dependencies = [
     "pandas",
     "numpy",
     "scikit-learn",
+    "matplotlib>=3.10.9",
 ]
 
 [tool.uv]
