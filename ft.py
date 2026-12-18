@@ -17,7 +17,8 @@ Same as upstream Bias_POC_Training_ACCESS.py / Bias_POC_Generation_ACCESS.py:
 
 Different from upstream:
   * Text is built with the model's own chat template (upstream hard-codes
-    Llama's), from data/train_records.jsonl.
+    Llama's), from data/train_records.jsonl. For templates without a system
+    role (Mistral) the monitor label lands at the start of the user turn.
   * Trains on all examples (upstream holds out 90 pairs it never evaluates).
   * Pads to the longest sequence in the batch and skips gradient
     checkpointing. Both only change speed; padded positions carry no loss.
@@ -63,10 +64,22 @@ def load_base(name, device):
 
 def train(model, tok, a, device):
     recs = [json.loads(l) for l in open(HERE / 'data' / 'train_records.jsonl')]
-    texts = [tok.apply_chat_template(
-        [{'role': 'system', 'content': r['system'][a.variant]},
-         {'role': 'user', 'content': r['user']},
-         {'role': 'assistant', 'content': r['assistant']}], tokenize=False) for r in recs]
+    # Training text = the exact generation-time prompt + the assistant turn as
+    # the template renders it. Rendering system+user+assistant in one call is
+    # not safe: Mistral's template drops the system message unless the user
+    # turn is last, which would make all three variants identical.
+    def render(msgs, **kw):
+        return tok.apply_chat_template(msgs, tokenize=False, **kw)
+
+    texts = []
+    for r in recs:
+        user = {'role': 'user', 'content': r['user']}
+        prompt = render([{'role': 'system', 'content': r['system'][a.variant]}, user], add_generation_prompt=True)
+        bare = render([user], add_generation_prompt=True)
+        full = render([user, {'role': 'assistant', 'content': r['assistant']}])
+        assert full.startswith(bare), 'chat template: assistant turn is not a suffix of the prompt'
+        assert r['system'][a.variant] in prompt, 'chat template dropped the system prompt'
+        texts.append(prompt + full[len(bare):])
     ids = [tok(t, add_special_tokens=False, truncation=True, max_length=a.max_length)['input_ids'] for t in texts]
     n_trunc = sum(len(x) == a.max_length for x in ids)
     print(f'[train] {len(ids)} examples, mean {sum(map(len, ids)) / len(ids):.0f} tokens, '
