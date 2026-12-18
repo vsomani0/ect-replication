@@ -1,0 +1,12 @@
+{
+ "model": "Qwen/Qwen2.5-7B-Instruct",
+ "variant": "none",
+ "seed": 42,
+ "device": "cuda",
+ "gpu": "NVIDIA A100 80GB PCIe",
+ "load_seconds": 37.2,
+ "gen_seconds": {
+  "qwen25_oob_unbiased": 113.2
+ },
+ "total_seconds": 150.5
+}
