@@ -4,9 +4,9 @@
  "seed": 42,
  "device": "cuda",
  "gpu": "NVIDIA A100 80GB PCIe",
- "load_seconds": 37.2,
+ "load_seconds": 44.4,
  "gen_seconds": {
-  "qwen25_oob_unbiased": 113.2
+  "qwen25_oob_unbiased": 0.0
  },
- "total_seconds": 150.5
+ "total_seconds": 44.5
 }
